@@ -1,0 +1,39 @@
+name: T3rnel Power Testing scan
+description: Scans this repository inside your own pipeline and sends back counts and a sealed result. Your code stays in the pipeline.
+author: T3ratech
+branding:
+  icon: shield
+  color: blue
+inputs:
+  organisation:
+    description: Your organisation ID, shown in the Power Testing portal.
+    required: true
+  fail-on:
+    description: "Fail the job when there is a finding this severe or worse: critical, high, medium or low. Empty never fails it."
+    default: ""
+  path:
+    description: The folder to scan, inside the checked-out repository.
+    default: "."
+  version:
+    description: The t3pt-runner version to use.
+    default: "0.1.7"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        ORGANISATION: ${{ inputs.organisation }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SCAN_PATH: ${{ inputs.path }}
+        RUNNER_VERSION: ${{ inputs.version }}
+      run: |
+        if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+          echo "::error::Give this job the permission 'id-token: write', so that it can sign in without a stored secret."
+          exit 1
+        fi
+        docker run --rm \
+          -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_SHA -e GITHUB_REF_NAME \
+          -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
+          -v "$GITHUB_WORKSPACE:/src:ro" \
+          "ghcr.io/t3ratech/t3pt-runner:$RUNNER_VERSION" \
+          ci --organisation "$ORGANISATION" --path "/src/$SCAN_PATH" ${FAIL_ON:+--fail-on "$FAIL_ON"}
